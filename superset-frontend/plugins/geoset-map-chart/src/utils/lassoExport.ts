@@ -17,7 +17,6 @@
  * under the License.
  */
 import type { GeoJsonFeature } from '../types';
-import { getRepresentativePoint } from './lassoSelection';
 
 /**
  * Flatten feature properties into tabular rows for export.
@@ -62,15 +61,10 @@ export function featuresToRows(
     propHeaders = Array.from(keySet).sort();
   }
 
-  const headers = ['_geometry_type', '_longitude', '_latitude', ...propHeaders];
+  const headers = propHeaders;
 
   const rows = features.map(f => {
-    const pt = getRepresentativePoint(f);
-    const row: Record<string, any> = {
-      _geometry_type: f.geometry?.type ?? '',
-      _longitude: pt?.[0] ?? '',
-      _latitude: pt?.[1] ?? '',
-    };
+    const row: Record<string, any> = {};
     propHeaders.forEach(key => {
       row[key] = f.properties?.[key] ?? '';
     });

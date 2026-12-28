@@ -49,7 +49,7 @@ describe('escapeCSV', () => {
 
   it('handles formula characters combined with commas', () => {
     // Should both prepend quote AND wrap in double quotes
-    expect(escapeCSV('=SUM(A1),B2')).toBe("\"'=SUM(A1),B2\"");
+    expect(escapeCSV('=SUM(A1),B2')).toBe('"\'=SUM(A1),B2"');
   });
 });
 
@@ -95,14 +95,7 @@ describe('featuresToRows', () => {
 
   it('returns sorted union of all property keys as headers', () => {
     const { headers } = featuresToRows(features);
-    expect(headers).toEqual([
-      '_geometry_type',
-      '_longitude',
-      '_latitude',
-      'elevation',
-      'name',
-      'population',
-    ]);
+    expect(headers).toEqual(['elevation', 'name', 'population']);
   });
 
   it('fills missing properties with empty string', () => {
@@ -111,14 +104,7 @@ describe('featuresToRows', () => {
     expect(rows[1].population).toBe('');
   });
 
-  it('includes geometry metadata columns', () => {
-    const { rows } = featuresToRows(features);
-    expect(rows[0]._geometry_type).toBe('Point');
-    expect(rows[0]._longitude).toBe(-77.0);
-    expect(rows[0]._latitude).toBe(38.9);
-  });
-
-  it('returns empty headers (except meta) for features with no properties', () => {
+  it('returns empty headers for features with no properties', () => {
     const bare: GeoJsonFeature[] = [
       {
         type: 'Feature',
@@ -127,12 +113,12 @@ describe('featuresToRows', () => {
       },
     ];
     const { headers } = featuresToRows(bare);
-    expect(headers).toEqual(['_geometry_type', '_longitude', '_latitude']);
+    expect(headers).toEqual([]);
   });
 
   it('returns empty rows for empty input', () => {
     const { rows, headers } = featuresToRows([]);
     expect(rows).toEqual([]);
-    expect(headers).toEqual(['_geometry_type', '_longitude', '_latitude']);
+    expect(headers).toEqual([]);
   });
 });

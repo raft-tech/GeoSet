@@ -16,22 +16,13 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-import {
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useState,
-  useRef,
-} from 'react';
-import { styled, t } from '@superset-ui/core';
-import { message } from 'antd';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { styled } from '@superset-ui/core';
 import type { GeoJsonFeature } from '../types';
 import type { Coordinate } from '../utils/measureDistance';
-import { exportToCSV, exportToExcel } from '../utils/lassoExport';
 import { calculateLassoArea } from '../utils/lassoSelection';
-import { KebabIcon, CloseIcon, DownloadIcon } from './icons';
-import { useClickOutside } from '../hooks/useClickOutside';
+import { CloseIcon } from './icons';
+import LassoExportMenu from './LassoExportMenu';
 
 export interface LassoResultsBarProps {
   features: GeoJsonFeature[];
@@ -114,53 +105,6 @@ const IconButton = styled.button(
 `,
 );
 
-const MenuPanel = styled.div<{ $flipLeft?: boolean }>(
-  ({ theme, $flipLeft }) => `
-  position: absolute;
-  top: 0;
-  ${$flipLeft ? 'right: calc(100% + 6px);' : 'left: calc(100% + 6px);'}
-  min-width: 170px;
-  background: ${theme.colorBgElevated};
-  border: 1px solid ${theme.colorBorderSecondary};
-  border-radius: 6px;
-  box-shadow: 0 4px 12px ${theme.colorText}1F;
-  overflow: hidden;
-`,
-);
-
-const MenuHeader = styled.div(
-  ({ theme }) => `
-  padding: 8px 12px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: ${theme.colorTextSecondary};
-  border-bottom: 1px solid ${theme.colorBorderSecondary};
-`,
-);
-
-const MenuItem = styled.button<{ $disabled?: boolean }>(
-  ({ theme, $disabled }) => `
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 12px;
-  background: transparent;
-  border: none;
-  cursor: ${$disabled ? 'default' : 'pointer'};
-  font-family: inherit;
-  font-size: 13px;
-  color: ${$disabled ? theme.colorTextSecondary : theme.colorText};
-  opacity: ${$disabled ? 0.5 : 1};
-  text-align: left;
-  white-space: nowrap;
-
-  &:hover {
-    background: ${$disabled ? 'transparent' : theme.colorBgTextHover};
-  }
-`,
-);
-
 const LassoResultsBar = ({
   features,
   lassoPolygon,
@@ -175,12 +119,9 @@ const LassoResultsBar = ({
     () => (lassoPolygon ? calculateLassoArea(lassoPolygon) : null),
     [lassoPolygon],
   );
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [menuFlipLeft, setMenuFlipLeft] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [clampedPos, setClampedPos] = useState(anchorPosition);
 
-  // Measure the bar after render and clamp so it stays within the map
   useLayoutEffect(() => {
     if (!anchorPosition || !containerRef.current) {
       setClampedPos(anchorPosition);
@@ -197,18 +138,6 @@ const LassoResultsBar = ({
     setClampedPos({ x, y });
   }, [anchorPosition, containerWidth, containerHeight, count]);
 
-  // Determine if menu should flip to the left when it would overflow the container
-  useLayoutEffect(() => {
-    if (!isMenuOpen || !containerRef.current || !containerWidth) return;
-    const el = containerRef.current;
-    const barRight = (clampedPos?.x ?? 0) + el.offsetWidth;
-    const MENU_WIDTH = 176; // min-width (170) + gap (6)
-    setMenuFlipLeft(barRight + MENU_WIDTH > containerWidth);
-  }, [isMenuOpen, clampedPos, containerWidth]);
-
-  const closeMenu = useCallback(() => setIsMenuOpen(false), []);
-  useClickOutside(containerRef, closeMenu, isMenuOpen);
-
   if (count === 0 && !lassoPolygon) return null;
 
   return (
@@ -221,14 +150,10 @@ const LassoResultsBar = ({
         <TopRow>
           <CountLabel>{count} Items Selected</CountLabel>
           {count > 0 && (
-            <IconButton
-              onClick={() => setIsMenuOpen(prev => !prev)}
-              aria-label="Export options"
-              aria-expanded={isMenuOpen}
-              aria-haspopup="menu"
-            >
-              <KebabIcon />
-            </IconButton>
+            <LassoExportMenu
+              features={features}
+              exportColumns={exportColumns}
+            />
           )}
           <IconButton onClick={onClear} aria-label="Clear selection">
             <CloseIcon />
@@ -236,57 +161,6 @@ const LassoResultsBar = ({
         </TopRow>
         {areaText && <AreaLabel>Area: {areaText}</AreaLabel>}
       </BarContent>
-
-      {isMenuOpen && (
-        <MenuPanel
-          role="menu"
-          aria-label="Export formats"
-          $flipLeft={menuFlipLeft}
-        >
-          <MenuHeader>Download</MenuHeader>
-          <MenuItem
-            role="menuitem"
-            onClick={() => {
-              try {
-                exportToCSV(features, exportColumns);
-                message.success({
-                  content: t('CSV exported successfully'),
-                  duration: 3,
-                });
-              } catch (err) {
-                message.error({
-                  content: t('Failed to export CSV'),
-                  duration: 5,
-                });
-              }
-              setIsMenuOpen(false);
-            }}
-          >
-            <DownloadIcon /> Export to .CSV
-          </MenuItem>
-          <MenuItem
-            role="menuitem"
-            onClick={() => {
-              exportToExcel(features, exportColumns)
-                .then(() =>
-                  message.success({
-                    content: t('Excel exported successfully'),
-                    duration: 3,
-                  }),
-                )
-                .catch(() =>
-                  message.error({
-                    content: t('Failed to export Excel'),
-                    duration: 5,
-                  }),
-                );
-              setIsMenuOpen(false);
-            }}
-          >
-            <DownloadIcon /> Export to Excel
-          </MenuItem>
-        </MenuPanel>
-      )}
     </BarContainer>
   );
 };
