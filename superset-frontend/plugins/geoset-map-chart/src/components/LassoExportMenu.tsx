@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { styled, t } from '@superset-ui/core';
-import { Popover } from '@superset-ui/core/components';
+import { Button, Icons, Popover } from '@superset-ui/core/components';
 import { message } from 'antd';
 import type { GeoJsonFeature } from '../types';
 import { exportToCSV, exportToExcel } from '../utils/lassoExport';
@@ -36,7 +36,6 @@ const MenuPanel = styled.div(
   ({ theme }) => `
   min-width: 170px;
   background: ${theme.colorBgElevated};
-  border: 1px solid ${theme.colorBorderSecondary};
   border-radius: 6px;
   box-shadow: 0 4px 12px ${theme.colorText}1F;
   overflow: hidden;
@@ -116,18 +115,6 @@ const ColumnPickerActions = styled.div`
   gap: 8px;
   margin-top: 8px;
 `;
-
-const ColumnPickerButton = styled.button<{ $primary?: boolean }>(
-  ({ theme, $primary }) => `
-  padding: 4px 10px;
-  border: 1px solid ${$primary ? theme.colorPrimary : theme.colorBorder};
-  border-radius: 4px;
-  background: ${$primary ? theme.colorPrimary : 'transparent'};
-  color: ${$primary ? theme.colorTextLightSolid : theme.colorText};
-  cursor: pointer;
-  font-size: 12px;
-`,
-);
 
 export default function LassoExportMenu({
   features,
@@ -215,18 +202,23 @@ export default function LassoExportMenu({
             ))}
           </ColumnPickerList>
           <ColumnPickerActions>
-            <ColumnPickerButton
+            <Button
+              type="button"
+              buttonStyle="tertiary"
+              showMarginRight={false}
               onClick={() => setSelectedColumns(availableColumns)}
             >
               {t('Select all')}
-            </ColumnPickerButton>
-            <ColumnPickerButton
-              $primary
+            </Button>
+            <Button
+              type="button"
+              buttonStyle="primary"
+              showMarginRight={false}
               disabled={selectedColumns.length === 0}
               onClick={() => setPickerOpen(false)}
             >
               {t('Done')}
-            </ColumnPickerButton>
+            </Button>
           </ColumnPickerActions>
         </ColumnPicker>
       ) : (
@@ -237,7 +229,7 @@ export default function LassoExportMenu({
             onClick={() => setPickerOpen(true)}
             disabled={availableColumns.length === 0}
           >
-            {t('Select columns')}
+            <Icons.TableOutlined iconSize="s" /> {t('Select columns')}
           </MenuItem>
           <MenuItem
             role="menuitem"
@@ -268,6 +260,7 @@ export default function LassoExportMenu({
         if (!nextOpen) setPickerOpen(false);
       }}
       placement="rightTop"
+      styles={{ body: { padding: 0 } }}
       arrow={false}
     >
       <IconButton
