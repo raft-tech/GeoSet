@@ -21,6 +21,7 @@ import {
   Key,
   KeyboardEvent,
   useState,
+  useEffect,
   useRef,
   RefObject,
 } from 'react';
@@ -37,6 +38,8 @@ import {
   styled,
   t,
   VizType,
+  getColumnLabel,
+  getMetricLabel,
   BinaryQueryObjectFilterClause,
   QueryFormData,
 } from '@superset-ui/core';
@@ -63,6 +66,7 @@ import { useDatasetDrillInfo } from 'src/hooks/apiResources/datasets';
 import { ResourceStatus } from 'src/hooks/apiResources/apiResources';
 import { useCrossFiltersScopingModal } from '../nativeFilters/FilterBar/CrossFilters/ScopingModal/useCrossFiltersScopingModal';
 import { ViewResultsModalTrigger } from './ViewResultsModalTrigger';
+import TableExportColumnPicker from './TableExportColumnPicker';
 
 const RefreshTooltip = styled.div`
   ${({ theme }) => css`
@@ -124,10 +128,10 @@ export interface SliceHeaderControlsProps {
   logExploreChart?: (sliceId: number) => void;
   logEvent?: (eventName: string, eventData?: object) => void;
   toggleExpandSlice?: (sliceId: number) => void;
-  exportCSV?: (sliceId: number) => void;
+  exportCSV?: (sliceId: number, formData?: QueryFormData) => void;
   exportPivotCSV?: (sliceId: number) => void;
   exportFullCSV?: (sliceId: number) => void;
-  exportXLSX?: (sliceId: number) => void;
+  exportXLSX?: (sliceId: number, formData?: QueryFormData) => void;
   exportFullXLSX?: (sliceId: number) => void;
   handleToggleFullSize: () => void;
   exportPivotExcel?: (tableSelector: string, sliceName: string) => void;
@@ -151,6 +155,27 @@ const dropdownIconsStyles = css`
   }
 `;
 
+const getTableExportColumns = (formData: QueryFormData) => {
+  const allColumns = formData?.all_columns || [];
+  if (allColumns.length > 0) {
+    return allColumns.map((column, index) => ({
+      key: `all_columns:${index}`,
+      label: getColumnLabel(column),
+    }));
+  }
+
+  return [
+    ...(formData?.groupby || []).map((column, index) => ({
+      key: `groupby:${index}`,
+      label: getColumnLabel(column),
+    })),
+    ...(formData?.metrics || []).map((metric, index) => ({
+      key: `metrics:${index}`,
+      label: getMetricLabel(metric),
+    })),
+  ];
+};
+
 const SliceHeaderControls = (
   props: SliceHeaderControlsPropsWithRouter | SliceHeaderControlsProps,
 ) => {
@@ -164,6 +189,10 @@ const SliceHeaderControls = (
 
   const queryMenuRef: RefObject<any> = useRef(null);
   const resultsMenuRef: RefObject<any> = useRef(null);
+  const keepDropdownOpenRef = useRef(false);
+  const columnPickerOpenRef = useRef(false);
+  const preserveDownloadSubmenuRef = useRef(false);
+  const [openMenuKeys, setOpenMenuKeys] = useState<string[]>([]);
 
   const [modalFilters, setFilters] = useState<BinaryQueryObjectFilterClause[]>(
     [],
@@ -226,7 +255,9 @@ const SliceHeaderControls = (
         break;
       case MenuKeys.ExportCsv:
         // eslint-disable-next-line no-unused-expressions
-        props.exportCSV?.(props.slice.slice_id);
+        isTable
+          ? props.exportCSV?.(props.slice.slice_id, tableExportFormData)
+          : props.exportCSV?.(props.slice.slice_id);
         break;
       case MenuKeys.ExportPivotCsv:
         // eslint-disable-next-line no-unused-expressions
@@ -245,7 +276,9 @@ const SliceHeaderControls = (
         break;
       case MenuKeys.ExportXlsx:
         // eslint-disable-next-line no-unused-expressions
-        props.exportXLSX?.(props.slice.slice_id);
+        isTable
+          ? props.exportXLSX?.(props.slice.slice_id, tableExportFormData)
+          : props.exportXLSX?.(props.slice.slice_id);
         break;
       case MenuKeys.DownloadAsImage: {
         // menu closes with a delay, we need to hide it manually,
@@ -302,7 +335,19 @@ const SliceHeaderControls = (
       default:
         break;
     }
-    setIsDropdownVisible(false);
+    const isColumnSelectionClick =
+      key === MenuKeys.SelectTableColumns ||
+      key === 'select_all_table_columns' ||
+      tableExportColumns.some(column => column.key === key);
+    if (isColumnSelectionClick) {
+      keepDropdownOpenRef.current = true;
+    } else {
+      columnPickerOpenRef.current = false;
+      preserveDownloadSubmenuRef.current = false;
+      keepDropdownOpenRef.current = false;
+      setOpenMenuKeys([]);
+      setIsDropdownVisible(false);
+    }
   };
 
   const {
@@ -319,6 +364,27 @@ const SliceHeaderControls = (
   } = props;
   const isTable = slice.viz_type === VizType.Table;
   const isPivotTable = slice.viz_type === VizType.PivotTable;
+  const tableExportColumns = isTable
+    ? getTableExportColumns(props.formData)
+    : [];
+  const [selectedTableExportColumns, setSelectedTableExportColumns] = useState(
+    () => tableExportColumns.map(column => column.key),
+  );
+
+  useEffect(() => {
+    setSelectedTableExportColumns(tableExportColumns.map(column => column.key));
+  }, [props.formData, isTable]);
+
+  const selectedTableExportColumnSet = new Set(selectedTableExportColumns);
+  const tableExportFormData = { ...props.formData };
+  ['all_columns', 'groupby', 'metrics'].forEach(field => {
+    if (Array.isArray(tableExportFormData[field])) {
+      tableExportFormData[field] = tableExportFormData[field].filter(
+        (_value: unknown, index: number) =>
+          selectedTableExportColumnSet.has(`${field}:${index}`),
+      );
+    }
+  });
   const cachedWhen = (cachedDttm || []).map(itemCachedDttm =>
     extendedDayjs.utc(itemCachedDttm).fromNow(),
   );
@@ -493,6 +559,39 @@ const SliceHeaderControls = (
       key: MenuKeys.Download,
       label: t('Download'),
       children: [
+        ...(isTable && tableExportColumns.length > 0
+          ? [
+              {
+                key: MenuKeys.SelectTableColumns,
+                label: (
+                  <TableExportColumnPicker
+                    columns={tableExportColumns}
+                    selectedColumns={selectedTableExportColumns}
+                    onSelectionChange={setSelectedTableExportColumns}
+                    onInteraction={() => {
+                      columnPickerOpenRef.current = true;
+                      keepDropdownOpenRef.current = true;
+                      setOpenMenuKeys(currentKeys =>
+                        currentKeys.includes(MenuKeys.Download)
+                          ? currentKeys
+                          : [...currentKeys, MenuKeys.Download],
+                      );
+                    }}
+                    onDone={() => {
+                      columnPickerOpenRef.current = false;
+                      preserveDownloadSubmenuRef.current = true;
+                    }}
+                  />
+                ),
+                onClick: (event: {
+                  domEvent: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>;
+                }) => {
+                  keepDropdownOpenRef.current = true;
+                  event.domEvent.stopPropagation();
+                },
+              },
+            ]
+          : []),
         {
           key: MenuKeys.ExportCsv,
           label: t('Export to .CSV'),
@@ -512,6 +611,7 @@ const SliceHeaderControls = (
               },
             ]
           : []),
+
         {
           key: MenuKeys.ExportXlsx,
           label: t('Export to Excel'),
@@ -559,14 +659,35 @@ const SliceHeaderControls = (
             data-test={`slice_${slice.slice_id}-menu`}
             id={`slice_${slice.slice_id}-menu`}
             selectable={false}
+            openKeys={openMenuKeys}
+            onOpenChange={keys => {
+              const nextKeys = keys as string[];
+              if (
+                (columnPickerOpenRef.current ||
+                  preserveDownloadSubmenuRef.current) &&
+                !nextKeys.includes(MenuKeys.Download)
+              ) {
+                preserveDownloadSubmenuRef.current = false;
+                setOpenMenuKeys([...nextKeys, MenuKeys.Download]);
+              } else {
+                setOpenMenuKeys(nextKeys);
+              }
+            }}
             items={newMenuItems}
           />
         )}
         overlayStyle={dropdownOverlayStyle}
         trigger={['click']}
         placement="bottomRight"
+        destroyOnHidden
         open={isDropdownVisible}
-        onOpenChange={visible => setIsDropdownVisible(visible)}
+        onOpenChange={visible => {
+          if (!visible && keepDropdownOpenRef.current) {
+            keepDropdownOpenRef.current = false;
+            return;
+          }
+          setIsDropdownVisible(visible);
+        }}
       >
         <Button
           id={`slice_${slice.slice_id}-controls`}

@@ -49,9 +49,7 @@ const defaultProps: LassoResultsBarProps = {
 };
 
 function renderBar(overrides: Partial<LassoResultsBarProps> = {}) {
-  return renderWithTheme(
-    <LassoResultsBar {...defaultProps} {...overrides} />,
-  );
+  return renderWithTheme(<LassoResultsBar {...defaultProps} {...overrides} />);
 }
 
 beforeEach(() => jest.clearAllMocks());
@@ -104,16 +102,17 @@ describe('LassoResultsBar', () => {
     renderBar();
     userEvent.click(screen.getByLabelText('Export options'));
     const items = screen.getAllByRole('menuitem');
-    expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent('Export to .CSV');
-    expect(items[1]).toHaveTextContent('Export to Excel');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent('Select columns');
+    expect(items[1]).toHaveTextContent('Export to .CSV');
+    expect(items[2]).toHaveTextContent('Export to Excel');
   });
 
   it('calls exportToCSV and closes menu when CSV is clicked', () => {
     renderBar();
     userEvent.click(screen.getByLabelText('Export options'));
     userEvent.click(screen.getByText('Export to .CSV'));
-    expect(exportToCSV).toHaveBeenCalledWith(sampleFeatures, undefined);
+    expect(exportToCSV).toHaveBeenCalledWith(sampleFeatures, ['name']);
     // Menu should close
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
@@ -122,7 +121,7 @@ describe('LassoResultsBar', () => {
     renderBar();
     userEvent.click(screen.getByLabelText('Export options'));
     userEvent.click(screen.getByText('Export to Excel'));
-    expect(exportToExcel).toHaveBeenCalledWith(sampleFeatures, undefined);
+    expect(exportToExcel).toHaveBeenCalledWith(sampleFeatures, ['name']);
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
