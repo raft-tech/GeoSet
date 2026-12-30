@@ -11,6 +11,11 @@ interface LassoExportMenuProps {
   exportColumns?: string[];
 }
 
+const selectedColumnsCache = new Map<string, string[]>();
+
+const getSelectionCacheKey = (columns?: string[]) =>
+  JSON.stringify(columns ?? []);
+
 const IconButton = styled.button(
   ({ theme }) => `
   display: flex;
@@ -138,17 +143,32 @@ export default function LassoExportMenu({
       ? configuredColumns
       : Array.from(featureColumns);
   }, [exportColumns, features]);
+  const selectionCacheKey = useMemo(
+    () => getSelectionCacheKey(exportColumns),
+    [exportColumns],
+  );
   const [selectedColumns, setSelectedColumns] =
-    useState<string[]>(availableColumns);
+    useState<string[]>(
+      () => selectedColumnsCache.get(selectionCacheKey) ?? availableColumns,
+    );
 
   useEffect(() => {
-    setSelectedColumns(current => {
-      const stillAvailable = current.filter(column =>
-        availableColumns.includes(column),
-      );
-      return stillAvailable.length > 0 ? stillAvailable : availableColumns;
-    });
-  }, [availableColumns]);
+    const cachedColumns = selectedColumnsCache.get(selectionCacheKey);
+    if (cachedColumns) {
+      setSelectedColumns(cachedColumns);
+    } else {
+      selectedColumnsCache.set(selectionCacheKey, availableColumns);
+      setSelectedColumns(availableColumns);
+    }
+  }, [availableColumns, selectionCacheKey]);
+
+  useEffect(() => {
+    selectedColumnsCache.set(selectionCacheKey, selectedColumns);
+  }, [selectedColumns, selectionCacheKey]);
+
+  const exportableSelectedColumns = selectedColumns.filter(column =>
+    availableColumns.includes(column),
+  );
 
   const toggleColumn = (column: string) => {
     setSelectedColumns(current =>
@@ -160,7 +180,7 @@ export default function LassoExportMenu({
 
   const exportCSV = () => {
     try {
-      exportToCSV(features, selectedColumns);
+      exportToCSV(features, exportableSelectedColumns);
       message.success({ content: t('CSV exported successfully'), duration: 3 });
     } catch (err) {
       message.error({ content: t('Failed to export CSV'), duration: 5 });
@@ -169,7 +189,7 @@ export default function LassoExportMenu({
   };
 
   const exportExcel = () => {
-    exportToExcel(features, selectedColumns)
+    exportToExcel(features, exportableSelectedColumns)
       .then(() =>
         message.success({
           content: t('Excel exported successfully'),
@@ -234,14 +254,14 @@ export default function LassoExportMenu({
           <MenuItem
             role="menuitem"
             onClick={exportCSV}
-            disabled={selectedColumns.length === 0}
+            disabled={exportableSelectedColumns.length === 0}
           >
             <DownloadIcon /> {t('Export to .CSV')}
           </MenuItem>
           <MenuItem
             role="menuitem"
             onClick={exportExcel}
-            disabled={selectedColumns.length === 0}
+            disabled={exportableSelectedColumns.length === 0}
           >
             <DownloadIcon /> {t('Export to Excel')}
           </MenuItem>
