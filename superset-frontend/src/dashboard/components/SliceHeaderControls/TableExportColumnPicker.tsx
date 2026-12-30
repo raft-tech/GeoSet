@@ -119,7 +119,7 @@ export default function TableExportColumnPicker({
         </List>
         <Actions>
           <Button
-            type="button"
+            htmlType="button"
             buttonStyle="tertiary"
             showMarginRight={false}
             onClick={() => setDraftColumns(availableKeys)}
@@ -127,7 +127,7 @@ export default function TableExportColumnPicker({
             {t('Select all')}
           </Button>
           <Button
-            type="button"
+            htmlType="button"
             buttonStyle="primary"
             showMarginRight={false}
             disabled={draftColumns.length === 0}

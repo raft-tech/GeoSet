@@ -380,7 +380,7 @@ const SliceHeaderControls = (
   ['all_columns', 'groupby', 'metrics'].forEach(field => {
     if (Array.isArray(tableExportFormData[field])) {
       tableExportFormData[field] = tableExportFormData[field].filter(
-        (_value, index) =>
+        (_value: unknown, index: number) =>
           selectedTableExportColumnSet.has(`${field}:${index}`),
       );
     }
@@ -583,7 +583,9 @@ const SliceHeaderControls = (
                     }}
                   />
                 ),
-                onClick: event => {
+                onClick: (event: {
+                  domEvent: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>;
+                }) => {
                   keepDropdownOpenRef.current = true;
                   event.domEvent.stopPropagation();
                 },

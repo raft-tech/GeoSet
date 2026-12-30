@@ -203,7 +203,7 @@ export default function LassoExportMenu({
           </ColumnPickerList>
           <ColumnPickerActions>
             <Button
-              type="button"
+              htmlType="button"
               buttonStyle="tertiary"
               showMarginRight={false}
               onClick={() => setSelectedColumns(availableColumns)}
@@ -211,7 +211,7 @@ export default function LassoExportMenu({
               {t('Select all')}
             </Button>
             <Button
-              type="button"
+              htmlType="button"
               buttonStyle="primary"
               showMarginRight={false}
               disabled={selectedColumns.length === 0}
