@@ -44,10 +44,10 @@ export interface SliceHeaderControlsProps {
   logExploreChart?: (sliceId: number) => void;
   logEvent?: (eventName: string, eventData?: object) => void;
   toggleExpandSlice?: (sliceId: number) => void;
-  exportCSV?: (sliceId: number) => void;
+  exportCSV?: (sliceId: number, formData?: QueryFormData) => void;
   exportPivotCSV?: (sliceId: number) => void;
   exportFullCSV?: (sliceId: number) => void;
-  exportXLSX?: (sliceId: number) => void;
+  exportXLSX?: (sliceId: number, formData?: QueryFormData) => void;
   exportFullXLSX?: (sliceId: number) => void;
   handleToggleFullSize: () => void;
 

@@ -369,7 +369,7 @@ const Chart = props => {
   );
 
   const exportTable = useCallback(
-    (format, isFullCSV, isPivot = false) => {
+    (format, isFullCSV, isPivot = false, exportFormData = formData) => {
       const logAction =
         format === 'csv'
           ? LOG_ACTIONS_EXPORT_CSV_DASHBOARD_CHART
@@ -379,7 +379,9 @@ const Chart = props => {
         is_cached: isCached,
       });
       exportChart({
-        formData: isFullCSV ? { ...formData, row_limit: maxRows } : formData,
+        formData: isFullCSV
+          ? { ...exportFormData, row_limit: maxRows }
+          : exportFormData,
         resultType: isPivot ? 'post_processed' : 'full',
         resultFormat: format,
         force: true,
@@ -396,9 +398,12 @@ const Chart = props => {
     ],
   );
 
-  const exportCSV = useCallback(() => {
-    exportTable('csv', false);
-  }, [exportTable]);
+  const exportCSV = useCallback(
+    (_sliceId, exportFormData) => {
+      exportTable('csv', false, false, exportFormData);
+    },
+    [exportTable],
+  );
 
   const exportFullCSV = useCallback(() => {
     exportTable('csv', true);
@@ -408,9 +413,12 @@ const Chart = props => {
     exportTable('csv', false, true);
   }, [exportTable]);
 
-  const exportXLSX = useCallback(() => {
-    exportTable('xlsx', false);
-  }, [exportTable]);
+  const exportXLSX = useCallback(
+    (_sliceId, exportFormData) => {
+      exportTable('xlsx', false, false, exportFormData);
+    },
+    [exportTable],
+  );
 
   const exportFullXLSX = useCallback(() => {
     exportTable('xlsx', true);
